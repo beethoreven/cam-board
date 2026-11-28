@@ -8,7 +8,6 @@
       "Bash(fvm dart format *)"
     ],
     "deny": [
-      "Bash(git -C * push *)",
       "Bash(gh release delete *)",
       "Bash(gh release edit *)",
       "Bash(gh repo delete *)",
