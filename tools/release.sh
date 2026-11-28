@@ -4,8 +4,8 @@
 #   tools/release.sh build      建置兩端，整理到 dist/，印出檢查碼和接下來要做的事
 #   tools/release.sh check      確認網站上寫的版本真的下載得到，而且檢查碼對得上
 #
-# 版本號讀兩個 app 的 pubspec.yaml，兩邊要一樣。這支腳本不上傳、不推送，
-# 那些由專案擁有者自己做；build 最後會把步驟列出來。
+# 版本號讀兩個 app 的 pubspec.yaml，兩邊要一樣。這支腳本不上傳、不推送；
+# build 最後會把接下來的步驟照順序列出來。
 set -u
 # macOS 內建的 bash 3.2 在 UTF-8 的終端機下，變數後面直接接中文會出錯，固定用 C。
 export LC_ALL=C
@@ -55,16 +55,21 @@ build)
   cat "$root/dist/SHA256SUMS-$version"
   cat <<STEPS
 
-接下來（順序不能換，網站要最後改）：
-  1. 上傳到 GitHub Releases，標籤都是 v$version：
+接下來（順序不能換）：
+  1. 先把程式推上去（core、client、host、meta repo）。Release 的標籤會打在當時遠端的
+     main 上，而且 Release 發布後就不能改；程式沒先推，標籤就會指到舊的程式。
+  2. 建立 GitHub Releases 並上傳，標籤都是 v$version：
        https://github.com/beethoreven/cam-board-client/releases/new   放 $(basename "$apk")
        https://github.com/beethoreven/cam-board-host/releases/new     放 $(basename "$zip")
-  2. 把 cam-board-web/js/config.js 改成：
+     或用指令（在各自的 repo 裡）：
+       gh release create v$version "$apk" --title v$version --notes ""
+       gh release create v$version "$zip" --title v$version --notes ""
+  3. 把 cam-board-web/js/config.js 改成：
        clientVersion: "$version",
        clientSha256: "$(sha "$apk")",
        hostVersion: "$version",
        hostSha256: "$(sha "$zip")",
-  3. 執行 tools/release.sh check，都通過再推網站。
+  4. 執行 tools/release.sh check，都通過再推網站（網站最後推）。
 STEPS
   ;;
 check)
