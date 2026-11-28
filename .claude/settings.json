@@ -9,7 +9,18 @@
     ],
     "deny": [
       "Bash(git push *)",
-      "Bash(git -C * push *)"
+      "Bash(git -C * push *)",
+      "Bash(gh release upload *)",
+      "Bash(gh release create *)",
+      "Bash(gh release delete *)",
+      "Bash(gh release edit *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh api * -X *)",
+      "Bash(gh api * --method *)",
+      "Bash(gh api * -f *)",
+      "Bash(gh api * -F *)",
+      "Read(./cam-board-client/android/key.properties)"
     ]
   },
   "hooks": {
