@@ -23,9 +23,9 @@
 git clone --recurse-submodules https://github.com/beethoreven/cam-board.git
 ```
 
-## 開發環境
+## 建置需要的工具
 
-需要：[FVM](https://fvm.app)、Xcode（建鄉民端）、Android Studio（建看板端，Java 用它內附的）。
+[FVM](https://fvm.app)、Xcode（建鄉民端）、Android Studio（建看板端，Java 用它內附的）。
 
 ```bash
 dart pub global activate fvm
@@ -39,7 +39,7 @@ Flutter 的版本由根目錄的 `.fvmrc` 鎖定，三個資料夾共用。所�
 
 ## 版本限制
 
-Flutter 固定在 3.47.9。開發機是 Intel 晶片的 Mac，Flutter 已預告之後的版本會停止支援在 Intel Mac 上建置，**升版前要先確認新版還支援**。
+Flutter 固定在 3.47.9。這個專案要能在 Intel 晶片的 Mac 上建置，而 Flutter 已預告之後的版本會停止支援，**升版前要先確認新版還支援**。
 
 因此不能用最新版的套件：
 
