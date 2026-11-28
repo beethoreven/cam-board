@@ -14,6 +14,10 @@
 #   「手機 → 基地台」也掉          → 手機這邊的 Wi-Fi
 #   三個都掉                        → 基地台
 set -u
+# macOS 內建的 bash 3.2 在 UTF-8 的終端機下，變數後面直接接中文（例如「$out（」）
+# 會把中文的一部分當成變數名稱，報出「unbound variable」。固定用 C 就不會；
+# 中文訊息照樣顯示得出來，因為畫出文字的是終端機，不是 bash。
+export LC_ALL=C
 
 phone="${1:?請給手機的 IP，例如 192.168.1.115}"
 out="${2:-/tmp/cam-board-network-$(date +%H%M%S)}"
