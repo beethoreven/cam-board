@@ -193,8 +193,8 @@ Flutter 固定在 3.47.9，由根目錄的 `.fvmrc` 鎖定。開發機是 Intel 
 
 ## 權限與 hook
 
-權限規則在 `.claude/settings.json`。測試、靜態檢查、格式化不用詢問；`git push` 一律被擋，推送由專案擁有者自己在終端機做，不要嘗試繞過。
+權限規則在 `.claude/settings.json`。測試、靜態檢查、格式化不用詢問。推送和出版的規則見下面（2026-11-29 改過）。
 
 Claude 每次用 Edit 或 Write 改完 `.dart` 檔，hook 會自動執行 `.claude/hooks/format-dart.sh`，用固定版本的 Dart 排版該檔案，所以不需要另外手動跑 `dart format`。用 Bash 指令改的檔案不會觸發這個 hook。
 
-deny 擋的是 `git push ...` 和 `git -C <資料夾> push ...` 兩種寫法（後者是 2026-11-25 補上的，原本是練習權限時刻意留下的缺口）。2026-11-29 使用者再補上：`gh release` 的上傳、建立、刪除、修改，`gh repo` 的刪除與修改，`gh api` 帶 `-X`、`--method`、`-f`、`-F` 的寫法（也就是會改東西的），以及讀 `cam-board-client/android/key.properties`（裡面是簽章金鑰的密碼）。這些擋的是常見寫法，不是滴水不漏（例如 `gh api --input`），同樣不要找別的寫法繞過。唯讀的 `gh api` 查詢沒有擋，查分支保護、Release 狀態時可以用。GitHub 那邊同一天也設好了：`cam-board/cam-board-web` 的 main 有規則擋刪除和強制推送；`cam-board-client`、`cam-board-host` 的 Release 設成不可變更，所以發布之後檔案換不掉，傳錯了只能出下一版。
+**2026-11-29 使用者決定：出版（推送、建立 Release、上傳安裝檔）之後由 Claude 來做，跟他其他專案一樣；1.1.0 這一次他自己做。** 所以 deny 裡拿掉了 `git push ...`、`gh release upload`、`gh release create`。目前還擋著的：`git -C <資料夾> push ...` 這種寫法（使用者改設定時留著，推送請先 `cd` 進該 repo 再 `git push`，不要用 `-C`）、`gh release` 的刪除與修改、`gh repo` 的刪除與修改、`gh api` 帶 `-X`、`--method`、`-f`、`-F` 的寫法（會改東西的）、讀 `cam-board-client/android/key.properties`（簽章金鑰的密碼）。擋著的不要找別的寫法繞過。唯讀的 `gh api` 查詢可以用。可以推不代表隨時推：只在使用者說要出版、或明確要求推送時才做，而且出版照 `tools/release.sh build` 印出的順序（先上傳、跑 `check` 通過、網站最後推）。GitHub 那邊的保護：`cam-board/cam-board-web` 的 main 有規則擋刪除和強制推送；`cam-board-client`、`cam-board-host` 的 Release 是不可變更的，發布之後檔案換不掉，傳錯了只能出下一版，所以上傳前要確認是 `dist/` 裡剛建好、驗過的那一份。
