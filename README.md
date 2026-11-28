@@ -1,58 +1,68 @@
 # cam-board
 
-把手機當成白板的鏡頭：手機（**看板端**，app 叫「鄉民看板」）架起來拍手寫紙，電腦（**鄉民端**，app 叫「看板的鄉民」）取得畫面後接投影機投出來。
+## 中文
 
-兩端只需要在同一個區域網路內（包含手機熱點，熱點不需要有網路），不用架伺服器，也不用登入。
+cam-board 把手機當成白板的鏡頭：手機（看板端，app 叫「鄉民看板」）架起來拍手寫的紙，電腦（鄉民端，app 叫「看板的鄉民」）取得畫面後接投影機投出來。兩端只需要在同一個區域網路內（包含手機熱點，熱點不需要有網路），不用伺服器，也不用登入。
 
-下載與使用說明：<https://cam-board.github.io/cam-board-web/>
+這個 repo 是 meta-repo，用 submodule 掛了下面四個子系統，本身不部署。各子系統的設計與細節見它們自己的 README。下載與使用說明在 <https://cam-board.github.io/cam-board-web/>。
 
-## 組成
+### 子系統
 
-這是 meta repo，下面四個資料夾各自是獨立的 repo：
+| 子系統 | Repo | 部署/產出 |
+|---|---|---|
+| `cam-board-core` | <https://github.com/beethoreven/cam-board-core> | 兩端共用的純 Dart 套件，不單獨部署 |
+| `cam-board-client` | <https://github.com/beethoreven/cam-board-client> | 看板端，Android 安裝檔（APK） |
+| `cam-board-host` | <https://github.com/beethoreven/cam-board-host> | 鄉民端，macOS app |
+| `cam-board-web` | <https://github.com/cam-board/cam-board-web> | 網站，GitHub Pages |
 
-| 資料夾 | 內容 | 平台 |
-| --- | --- | --- |
-| `cam-board-core` | 兩端共用的純 Dart 邏輯：通訊協定、狀態規則、視窗大小計算 | 不限 |
-| `cam-board-client` | 看板端 | Android |
-| `cam-board-host` | 鄉民端 | macOS |
-| `cam-board-web` | 網站：介紹、下載、安裝說明 | GitHub Pages |
+### 使用方式
 
-兩個 app 用相對路徑（`../cam-board-core`）引用共用邏輯，所以要在這個 meta repo 裡建置，單獨 clone 一個 app 的 repo 建不起來。
-
+**第一次拿到全部程式碼：**
 ```bash
 git clone --recurse-submodules https://github.com/beethoreven/cam-board.git
 ```
 
-## 建置需要的工具
+**已經 clone 過，只是要把子模組抓齊：**
+```bash
+git submodule update --init --recursive
+```
 
-[FVM](https://fvm.app)、Xcode（建鄉民端）、Android Studio（建看板端，Java 用它內附的）。
+**更新某個子模組到它自己 repo 的最新版本：**
+```bash
+cd cam-board-core
+git pull origin main
+cd ..
+git add cam-board-core
+git commit -m "Update cam-board-core submodule pointer"
+```
+
+最後的 `git add` 和 `git commit` 不能省：meta-repo 記的是每個子模組停在哪一個 commit，這個指向沒更新，別人 clone 下來拿到的還是舊版本。
+
+### 上線 SOP
+
+兩個 app 用相對路徑（`../cam-board-core`）引用共用套件，所以**要在這個 meta-repo 裡建置**，單獨 clone 一個 app 的 repo 建不起來。建置的步驟因此放在這裡。
+
+**1. 安裝工具**
+
+- [FVM](https://fvm.app)：管理 Flutter 版本的工具，讓每個人用到同一版。
+- Xcode：建置鄉民端。
+- Android Studio：建置看板端，Java 用它內附的。
 
 ```bash
 dart pub global activate fvm
 ```
 
+**2. 安裝專案固定的 Flutter 版本**
+
+版本寫在根目錄的 `.fvmrc`，三個 Dart／Flutter 子系統共用。
+
 ```bash
 fvm install
 ```
 
-Flutter 的版本由根目錄的 `.fvmrc` 鎖定，三個資料夾共用。所有 `flutter`、`dart` 指令前面都加 `fvm`。
+之後所有 `flutter`、`dart` 指令前面都加 `fvm`。
 
-## 版本限制
-
-Flutter 固定在 3.47.9。這個專案要能在 Intel 晶片的 Mac 上建置，而 Flutter 已預告之後的版本會停止支援，**升版前要先確認新版還支援**。
-
-因此不能用最新版的套件：
-
-| 套件 | 目前版本 | 原因 |
-| --- | --- | --- |
-| `window_manager` | 0.6.0 | 0.7 以上要求 Flutter 3.50 |
-| `nativeapi` | 0.5.10 | `window_manager` 0.6.0 的底層，版本要跟它一致 |
-
-升 Flutter 時，把這張表裡的套件一起升到最新版。
-
-`flutter_webrtc`（1.6.3）是最新版，但升級前要檢查：看板端的鏡頭控制（`cam-board-client/android/.../CameraControl.kt`）用到這個套件和 WebRTC 沒有公開的欄位。升級後要對照新版原始碼確認欄位名稱沒變，把 `cam-board-client/android/app/build.gradle.kts` 裡的 WebRTC SDK 版本改成套件用的那一版，再用實機試一次對焦、縮放、拍照。
-
-## 測試
+**3. 跑測試**
 
 ```bash
 cd cam-board-core && fvm dart test
@@ -66,26 +76,114 @@ cd cam-board-client && fvm flutter analyze && fvm flutter test
 cd cam-board-host && fvm flutter analyze && fvm flutter test
 ```
 
-鄉民端另有在真的 macOS 程式裡跑的測試，以及連到實機的測試，放在 `cam-board-host/integration_test/`，每個檔案開頭寫了用法。
-
-## 執行
-
-鄉民端：
-
-```bash
-cd cam-board-host && fvm flutter run -d macos
-```
-
-看板端（Android 實機接上 USB、開啟 USB 偵錯）：
-
-```bash
-cd cam-board-client && fvm flutter run
-```
-
-## 建置正式版
+**4. 建置兩端的正式版**
 
 ```bash
 tools/release.sh build
 ```
 
-建置兩端的正式版，放進 `dist/`，並印出檢查碼和出版的步驟。看板端要用自己的金鑰簽章時，照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有的話會用開發用的金鑰。
+成品放在 `dist/`，同時印出兩個檔案的 SHA-256。看板端要用自己的金鑰簽章時，先照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有這個檔會用開發用的金鑰。
+
+**5. 版本限制**
+
+Flutter 固定在 3.47.9。這個專案要能在 Intel 晶片的 Mac 上建置，而 Flutter 已預告之後的版本會停止支援，升版前要先確認新版還支援。因此下面的套件不是最新版，升 Flutter 時要一起升：
+
+| 套件 | 目前版本 | 原因 |
+|---|---|---|
+| `window_manager` | 0.6.0 | 0.7 以上要求 Flutter 3.50 |
+| `nativeapi` | 0.5.10 | `window_manager` 0.6.0 的底層，版本要跟它一致 |
+
+---
+
+## English
+
+cam-board turns a phone into a whiteboard camera: the phone (the board side, app name "鄉民看板") is propped up to film handwritten paper, and a computer (the viewer side, app name "看板的鄉民") receives the picture and projects it. The two only need to be on the same local network (a phone hotspot works, and it does not need internet access). There is no server and no sign-in.
+
+This is a meta-repo that mounts the four subsystems below as submodules and is not deployed itself. For design and details see each subsystem's own README. Downloads and user instructions are at <https://cam-board.github.io/cam-board-web/>.
+
+### Subsystems
+
+| Subsystem | Repo | Deployment/Output |
+|---|---|---|
+| `cam-board-core` | <https://github.com/beethoreven/cam-board-core> | Pure Dart package shared by both sides; not deployed on its own |
+| `cam-board-client` | <https://github.com/beethoreven/cam-board-client> | Board side, Android installer (APK) |
+| `cam-board-host` | <https://github.com/beethoreven/cam-board-host> | Viewer side, macOS app |
+| `cam-board-web` | <https://github.com/cam-board/cam-board-web> | Website, GitHub Pages |
+
+### Usage
+
+**Getting all the code for the first time:**
+```bash
+git clone --recurse-submodules https://github.com/beethoreven/cam-board.git
+```
+
+**Already cloned and only need the submodules:**
+```bash
+git submodule update --init --recursive
+```
+
+**Updating one submodule to the latest version of its own repo:**
+```bash
+cd cam-board-core
+git pull origin main
+cd ..
+git add cam-board-core
+git commit -m "Update cam-board-core submodule pointer"
+```
+
+The final `git add` and `git commit` cannot be skipped: the meta-repo records which commit each submodule is at, and if that pointer is not updated, anyone who clones still gets the old version.
+
+### Setup Guide
+
+Both apps reference the shared package by a relative path (`../cam-board-core`), so they **must be built inside this meta-repo**; cloning one app's repo alone will not build. That is why the build steps live here.
+
+**1. Install the tools**
+
+- [FVM](https://fvm.app): a Flutter version manager, so everyone uses the same version.
+- Xcode: builds the viewer side.
+- Android Studio: builds the board side; use the Java bundled with it.
+
+```bash
+dart pub global activate fvm
+```
+
+**2. Install the Flutter version the project pins**
+
+The version is in `.fvmrc` at the root and is shared by the three Dart/Flutter subsystems.
+
+```bash
+fvm install
+```
+
+From then on, prefix every `flutter` and `dart` command with `fvm`.
+
+**3. Run the tests**
+
+```bash
+cd cam-board-core && fvm dart test
+```
+
+```bash
+cd cam-board-client && fvm flutter analyze && fvm flutter test
+```
+
+```bash
+cd cam-board-host && fvm flutter analyze && fvm flutter test
+```
+
+**4. Build the release versions of both sides**
+
+```bash
+tools/release.sh build
+```
+
+The outputs go to `dist/`, and the SHA-256 of both files is printed. To sign the board side with your own key, first create `key.properties` following `cam-board-client/android/key.properties.example`; without that file the debug key is used.
+
+**5. Version constraints**
+
+Flutter is pinned to 3.47.9. The project must stay buildable on Intel Macs, and Flutter has announced that later versions will drop that support, so check before upgrading. For that reason the packages below are not the latest, and should be upgraded together with Flutter:
+
+| Package | Current version | Reason |
+|---|---|---|
+| `window_manager` | 0.6.0 | 0.7 and later require Flutter 3.50 |
+| `nativeapi` | 0.5.10 | Underlying layer of `window_manager` 0.6.0; the versions must match |
