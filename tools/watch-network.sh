@@ -4,9 +4,9 @@
 # 每 0.5 秒量一次，每一筆都帶時間。按 Ctrl+C 停止。
 #
 # 用法：tools/watch-network.sh <手機的 IP> [存放紀錄的資料夾]
-# 例如：tools/watch-network.sh 192.168.1.115
+# 例如：tools/watch-network.sh 192.168.43.1
 # 同時有 USB 和無線兩條 adb 連線時，用 ANDROID_SERIAL 指定一條（USB 的比較穩）：
-#   ANDROID_SERIAL=17c6bde8 tools/watch-network.sh 192.168.1.115
+#   ANDROID_SERIAL=<序號> tools/watch-network.sh 192.168.43.1
 #
 # 怎麼看：出問題的那幾秒，
 #   只有「電腦 → 手機」掉          → 手機和基地台之間，或手機本身
@@ -19,7 +19,7 @@ set -u
 # 中文訊息照樣顯示得出來，因為畫出文字的是終端機，不是 bash。
 export LC_ALL=C
 
-phone="${1:?請給手機的 IP，例如 192.168.1.115}"
+phone="${1:?請給手機的 IP，例如 192.168.43.1}"
 out="${2:-/tmp/cam-board-network-$(date +%H%M%S)}"
 mkdir -p "$out"
 gateway="$(route -n get default 2>/dev/null | awk '/gateway/ {print $2}')"

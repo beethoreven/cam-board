@@ -53,21 +53,21 @@ cd cam-board-host && fvm flutter test integration_test/window_control_test.dart 
 手機接著、而且已經在看板端按了「註冊」時，可以讓真的鄉民端連過去確認收得到畫面（位址用看板端畫面上顯示的）。改動連線或視訊相關的程式後要跑這個，因為其他測試裡的鏡頭和視訊都是假的：
 
 ```bash
-cd cam-board-host && fvm flutter test integration_test/watch_real_board_test.dart -d macos --dart-define=BOARD=192.168.1.115:47800
-cd cam-board-host && fvm flutter test integration_test/record_real_board_test.dart -d macos --dart-define=BOARD=192.168.1.115:47800   # 抄錄；印出「請在看板端按拍照」後 60 秒內要在手機上按一次「拍照」
+cd cam-board-host && fvm flutter test integration_test/watch_real_board_test.dart -d macos --dart-define=BOARD=<看板端畫面上顯示的位址>
+cd cam-board-host && fvm flutter test integration_test/record_real_board_test.dart -d macos --dart-define=BOARD=<看板端畫面上顯示的位址>   # 抄錄；印出「請在看板端按拍照」後 60 秒內要在手機上按一次「拍照」
 ```
 
 驗證「卡住時自己救回來」的實機測試。實機上沒辦法叫網路卡住，所以由測試自己製造故障（讓訊息連線不再讀取、把視訊連線硬關掉）。每次印出「請在看板端按拍照」後 20 秒內要按一次，共三次：
 
 ```bash
-cd cam-board-host && fvm flutter test integration_test/recovery_real_board_test.dart -d macos --dart-define=BOARD=192.168.1.115:47800
+cd cam-board-host && fvm flutter test integration_test/recovery_real_board_test.dart -d macos --dart-define=BOARD=<看板端畫面上顯示的位址>
 ```
 
 查「拍照沒反應」這類問題時，另有兩個連續抄錄的測試。它們自己不按拍照，要在抄錄的那段時間內用手或 `adb shell input tap` 按看板端的「拍照」，測試會印出每一張什麼時候收到、存到：
 
 ```bash
-cd cam-board-host && fvm flutter test integration_test/record_many_real_board_test.dart -d macos --dart-define=BOARD=192.168.1.115:47800 --dart-define=SECONDS=90   # 只有連線這一層
-cd cam-board-host && fvm flutter test integration_test/record_app_real_board_test.dart -d macos --dart-define=BOARD=192.168.1.115:47800 --dart-define=SECONDS=90    # 整個鄉民端；加 --dart-define=MAXIMIZE=true 先放到最大
+cd cam-board-host && fvm flutter test integration_test/record_many_real_board_test.dart -d macos --dart-define=BOARD=<看板端畫面上顯示的位址> --dart-define=SECONDS=90   # 只有連線這一層
+cd cam-board-host && fvm flutter test integration_test/record_app_real_board_test.dart -d macos --dart-define=BOARD=<看板端畫面上顯示的位址> --dart-define=SECONDS=90    # 整個鄉民端；加 --dart-define=MAXIMIZE=true 先放到最大
 ```
 
 兩端都會記錄每一張照片的去向：看板端在 logcat（`adb logcat -d | grep "I flutter"`，「照片 N 送給…」「回報收到，花了…毫秒」「已經 5 秒，還沒回報收到」），鄉民端在執行它的終端機（「看板端說要傳照片 N」「收到…bytes 的資料」「等了 5 秒還沒到」）。2026-11-26 發生過照片的資料沒送到鄉民端、整條連線跟著卡住、約一分半後畫面中斷，事後重現不出來、原因不明；這些紀錄就是為了下次發生時分得出是哪一邊。再發生時先不要關掉兩邊的程式。
@@ -83,7 +83,7 @@ cat ~/Library/Containers/tw.com.tutorarthur.camboard.host/Data/tmp/cam-board-hos
 
 裡面除了照片的去向，還有每一條視訊連線的狀態變化（`連線 看板端#1：ICE → …`）和每秒一次的 WebRTC 統計（`統計 看板端#1 outbound-rtp …`、`candidate-pair …`；鄉民端是 `inbound-rtp`）。統計是從連線開始累計的，要看某一段就拿前後兩筆相減。救援的每一步也都在裡面：鄉民端的 `訊息連線：…`（幾秒沒回應、為什麼換連線、有沒有接回）、`視訊：…`（幾秒沒有新畫面、為什麼重建、畫面有沒有回來）、重複的照片被丟掉；看板端的接回、補送第幾次、放棄哪一張、重建視訊、App 進出前景、註冊與撤銷。還沒到要救的程度但已經等了 1.5～2 秒以上也會記（「已經 N 秒沒有…」），用來看出差一點就要觸發的情況。查這個問題時先看：看板端的 `availableOutgoingBitrate`（估計的頻寬）、`retransmittedBytesSent`（重送）、`targetBitrate`；鄉民端的 `packetsReceived`、`packetsLost`、`framesDecoded`、`freezeCount`；兩端 `candidate-pair` 的 `requestsSent`／`responsesReceived`（確認對方還在的封包有沒有回應）。程式在 `lib/services/debug_log.dart`（兩個 app 各一份）。整合測試不經過 `main()`，所以不寫檔，紀錄只在測試的輸出裡。
 
-**2026-11-27 用上面的紀錄查到的（還沒修，原因只查到一半）。** 在使用者家裡的 Wi-Fi（5GHz 基地台接在 D-Link DSL-6740C 後面）上，視訊連線的 UDP 路徑會突然變成「手機往電腦幾乎全掉」：手機無線網卡照常送出（`/proc/net/dev` 的 wlan0 送出數每秒 150～1700），電腦無線網卡沒收到（`netstat -I en0 -b` 的收到數跟視訊連線收到的一致）。同一時間同方向另一條單純的 UDP（`nc -u`，7 Mbps）和 TCP 都正常，所以只有 WebRTC 那一條被影響。WebRTC 另外還有一條 ICE-TCP 的備用路徑是通的，但 UDP 那條每隔約 8 秒漏過一個確認封包就被判定「又通了」而切回去，於是畫面「通幾秒、斷幾秒」，最後停住；頻寬估計掉到下限回不來也是這個造成的，不是 WebRTC 自己卡住。看板端紀錄裡同一秒有兩筆 `candidate-pair`、其中一筆「送很多、收 0」就是這個狀況。改用手機熱點（不經過那台基地台）跑四分鐘沒有發生，只有一般的速率起伏。已經排除的：鄉民端太忙、放到最大、視窗被蓋住、連拍、手機用電池或充電、手機的 ARP 紀錄失效。照片連線偶爾卡住（TCP 只剩涓滴）看起來是同一個環境問題，電腦端的 Recv-Q 一直是 0，不是鄉民端沒讀。
+**2026-11-27 用上面的紀錄查到的（還沒修，原因只查到一半）。** 在使用者家裡的 Wi-Fi上，視訊連線的 UDP 路徑會突然變成「手機往電腦幾乎全掉」：手機無線網卡照常送出（`/proc/net/dev` 的 wlan0 送出數每秒 150～1700），電腦無線網卡沒收到（`netstat -I en0 -b` 的收到數跟視訊連線收到的一致）。同一時間同方向另一條單純的 UDP（`nc -u`，7 Mbps）和 TCP 都正常，所以只有 WebRTC 那一條被影響。WebRTC 另外還有一條 ICE-TCP 的備用路徑是通的，但 UDP 那條每隔約 8 秒漏過一個確認封包就被判定「又通了」而切回去，於是畫面「通幾秒、斷幾秒」，最後停住；頻寬估計掉到下限回不來也是這個造成的，不是 WebRTC 自己卡住。看板端紀錄裡同一秒有兩筆 `candidate-pair`、其中一筆「送很多、收 0」就是這個狀況。改用手機熱點（不經過那台基地台）跑四分鐘沒有發生，只有一般的速率起伏。已經排除的：鄉民端太忙、放到最大、視窗被蓋住、連拍、手機用電池或充電、手機的 ARP 紀錄失效。照片連線偶爾卡住（TCP 只剩涓滴）看起來是同一個環境問題，電腦端的 Recv-Q 一直是 0，不是鄉民端沒讀。
 
 這些 `-d macos` 的測試，測試的視窗要在最前面才會動。使用者自己也開著一個鄉民端時，測試會卡住不動：不要關掉使用者的鄉民端，改用 `osascript -e 'tell application "System Events" to set frontmost of (first process whose unix id is <測試程式的 pid>) to true'` 把測試的視窗叫到最前面。
 
@@ -139,9 +139,9 @@ python3 tools/icons/make.py
 
 鄉民端從點了看板起算，超過 core 的 `connectTimeout`（5 秒）畫面還沒出來就放棄並回到清單。原因由 core 的 `ConnectProgress` 依連線進行到哪一步判斷：連不到看板端、看板端沒回應、交換到一半中斷、或看板端的路徑都送完了（收到 `candidates_done`）卻沒有一條連得通。最後一種代表兩台裝置之間的網路不通，重試沒有用。`candidates_done` 只用來判斷原因，不交給 WebRTC。計時在 `ViewerController`。
 
-**抄錄**：鄉民端連上後可以按「我要抄錄」，選一個位置，在裡面建立 `{看板名稱}抄錄紀錄_26-11-25-14-30-05` 這種名稱的資料夾，並送 `record_start` 告訴看板端。看板端按「拍照」時，擷取鏡頭現在的畫面（還沒經過視訊壓縮，也不轉成圖檔，格式見 core 的 `raw_frame.dart`），只對抄錄中的鄉民端送 `shot`（帶寬、高、要轉幾度才是正的），後面緊接著一筆 WebSocket 的二進位訊息就是那張畫面；沒有人在抄錄時什麼都不做。鄉民端確認收完整就回 `shot_received`，看板端這時就顯示『{鄉民的名稱}抄錄了這個內容』；之後鄉民端才把畫面換成紅綠藍、轉正、套用自己當下的旋轉與左右反轉，壓成 PNG 存成 `2026_11_27_11_31_10_001.png`、`2026_11_27_11_31_10_002.png`……（前面是這次抄錄開始的時間，跟資料夾名稱裡的是同一個時間；規則在 core 的 `shotFileName`）。轉成 PNG 不要搬回手機做，也不要讓看板端等存檔：手機轉一張要 1.2～1.7 秒（2026-11-25 實測），所以才改成這樣；代價是存不進去時只有鄉民端自己知道。鄉民的名稱在 `join` 裡帶過去，沒填時用電腦的名稱。看板端只在「真的傳過這一張給這個鄉民端、而且它還沒回報過」時才顯示提示（core 的 `BoardRecorders.shotConfirmed`）。照片送出後，看板端把畫面留在記憶體裡等回報（`BoardRecorders`，上限 20 MB；滿了就丟掉最舊的那一張並提示誰沒收到，新的照樣拍，不能擋著不給拍）；鄉民端換連線接回來時照編號補送，一張最多補 3 次、最久等 10 秒，之後放棄並提示誰沒收到。補送的可能是其實已經收過的那一張，所以鄉民端用編號去重（`ViewerRecording.firstTime`）：再回報一次，但只存一次。同一秒內抄錄第二次時，資料夾名稱用下一秒，不跟上一次共用。鄉民端按「抄錄完了」時，看板端把它還沒回報的照片一起清掉（留著的話，它下一次抄錄接回連線時會被補送進新的資料夾）。已經放棄的照片之後才被回報收到，照樣顯示『…抄錄了這個內容』一次：看板端說過它沒收到，但它其實存下來了。鄉民名稱跟別人一樣時，看板端在後面加編號（「阿明（2）」）。存檔等超過 30 秒就不等了，那個檔名跳過不再用，所以流水號偶爾會跳號。按「抄錄完了」送 `record_stop`；觀看結束時抄錄也跟著結束。規則在 core 的 `recording.dart`。
+**抄錄**：鄉民端連上後可以按「我要抄錄」，選一個位置，在裡面建立 `{看板名稱}抄錄紀錄_26-11-25-14-30-05` 這種名稱的資料夾，並送 `record_start` 告訴看板端。看板端按「拍照」時，擷取鏡頭現在的畫面（還沒經過視訊壓縮，也不轉成圖檔，格式見 core 的 `raw_frame.dart`），只對抄錄中的鄉民端送 `shot`（帶寬、高、要轉幾度才是正的），後面緊接著一筆 WebSocket 的二進位訊息就是那張畫面；沒有人在抄錄時什麼都不做。鄉民端確認收完整就回 `shot_received`，看板端這時就顯示『{鄉民的名稱}抄錄了這個內容』；之後鄉民端才把畫面換成紅綠藍、轉正、套用自己當下的旋轉與左右反轉，壓成 PNG 存成 `2026_11_27_11_31_10_001.png`、`2026_11_27_11_31_10_002.png`……（前面是這次抄錄開始的時間，跟資料夾名稱裡的是同一個時間；規則在 core 的 `shotFileName`）。轉成 PNG 不要搬回手機做，也不要讓看板端等存檔：手機轉一張要 1.2～1.7 秒（2026-11-25 實測），所以才改成這樣；代價是存不進去時只有鄉民端自己知道。鄉民的名稱在 `join` 裡帶過去，沒填時用「路邊的不知名看板」（core 的 `defaultViewerName`，使用者 2026-11-29 定的；之前用電腦的名稱，那通常帶著擁有者的名字）。看板端只在「真的傳過這一張給這個鄉民端、而且它還沒回報過」時才顯示提示（core 的 `BoardRecorders.shotConfirmed`）。照片送出後，看板端把畫面留在記憶體裡等回報（`BoardRecorders`，上限 20 MB；滿了就丟掉最舊的那一張並提示誰沒收到，新的照樣拍，不能擋著不給拍）；鄉民端換連線接回來時照編號補送，一張最多補 3 次、最久等 10 秒，之後放棄並提示誰沒收到。補送的可能是其實已經收過的那一張，所以鄉民端用編號去重（`ViewerRecording.firstTime`）：再回報一次，但只存一次。同一秒內抄錄第二次時，資料夾名稱用下一秒，不跟上一次共用。鄉民端按「抄錄完了」時，看板端把它還沒回報的照片一起清掉（留著的話，它下一次抄錄接回連線時會被補送進新的資料夾）。已經放棄的照片之後才被回報收到，照樣顯示『…抄錄了這個內容』一次：看板端說過它沒收到，但它其實存下來了。鄉民名稱跟別人一樣時，看板端在後面加編號（「阿明（2）」）。存檔等超過 30 秒就不等了，那個檔名跳過不再用，所以流水號偶爾會跳號。按「抄錄完了」送 `record_stop`；觀看結束時抄錄也跟著結束。規則在 core 的 `recording.dart`。
 
-**看板端的鏡頭控制**：縮放、對焦、擷取畫面走自己寫的 Android 程式（`cam-board-client/android/.../CameraControl.kt`），不用 flutter_webrtc 的 `Helper`。原因是套件設定縮放或對焦時會把鏡頭的設定整個換掉、互相蓋掉，也沒有真的觸發對焦，擷取功能存的又是 JPEG。所以 `CameraSource.apply` 每次都同時帶縮放和對焦，不要拆開。這段 Kotlin 用反射取得 flutter_webrtc 1.6.3 沒有公開的欄位，升級套件前要照 README 版本那一節的說明檢查。「自動對焦」開關的規則（開著時點擊對焦維持 5 秒、關著時一直鎖住、鏡頭重開時套回去）在 core 的 `focus_control.dart`。鎖住對焦一律是「對好焦之後把鏡頭固定在回報的距離」（對焦模式關閉＋指定距離），不能只靠「不觸發就不對焦」的模式：實機（OPPO Reno5 5G）在那個模式下，畫面內容一變相機還是會自己重新對焦。鏡頭實際的對焦狀態與位置一有變化會寫進 logcat（標籤 `CamBoardCamera`，`lens` 開頭），查對焦問題時看這個；不要用 `adb shell dumpsys media.camera`，它在這支手機上會讓相機服務當掉。
+**看板端的鏡頭控制**：縮放、對焦、擷取畫面走自己寫的 Android 程式（`cam-board-client/android/.../CameraControl.kt`），不用 flutter_webrtc 的 `Helper`。原因是套件設定縮放或對焦時會把鏡頭的設定整個換掉、互相蓋掉，也沒有真的觸發對焦，擷取功能存的又是 JPEG。所以 `CameraSource.apply` 每次都同時帶縮放和對焦，不要拆開。這段 Kotlin 用反射取得 flutter_webrtc 1.6.3 沒有公開的欄位，升級套件前要照 README 版本那一節的說明檢查。「自動對焦」開關的規則（開著時點擊對焦維持 5 秒、關著時一直鎖住、鏡頭重開時套回去）在 core 的 `focus_control.dart`。鎖住對焦一律是「對好焦之後把鏡頭固定在回報的距離」（對焦模式關閉＋指定距離），不能只靠「不觸發就不對焦」的模式：實機在那個模式下，畫面內容一變相機還是會自己重新對焦。鏡頭實際的對焦狀態與位置一有變化會寫進 logcat（標籤 `CamBoardCamera`，`lens` 開頭），查對焦問題時看這個；不要用 `adb shell dumpsys media.camera`，它在這支手機上會讓相機服務當掉。
 
 看板端第一個鄉民端加入時才開鏡頭，最後一個離開時關掉；重建視訊連線、換訊息連線接回來都不會動到鏡頭（那位鄉民端一直都在）。**不要改成註冊就開鏡頭**：2026-11-27 試過一天，加入的時間沒有變快（改前改後都是 4～5 秒，時間花在建立連線不是開鏡頭），手機接著電腦的 USB 放七小時電量卻從 81% 掉到 47%，而且等候時畫面上根本沒有顯示鏡頭，所以改回來了。真的要在等候時就開鏡頭，應該是為了「在手機上先看到畫面、擺好位置」，那要連預覽一起做。App 回到前景時，有人在看的話會確認鏡頭還拿得到畫面，拿不到就重開（`BoardController.ensureCameraAlive`）；重開後原本的視訊連線拿的還是舊畫面，由鄉民端發現停住後要求重建。每個鄉民端各一條連線（`ViewerLink`），共用同一個鏡頭畫面，所以一個看板可以同時給多個鄉民端看；一個鄉民端一次只看一個看板。`hello` 和 `join` 都帶有通訊協定版本，兩端版本不同時在這一步就拒絕。改動訊息格式時要遞增 `protocolVersion`（目前是 6；已出版的 1.0.0 是 5，所以 1.0.0 和 1.1.0 互相連不上，會提示兩邊都更新）。
 
@@ -190,6 +190,8 @@ python3 tools/icons/make.py
 ## 版本
 
 Flutter 固定在 3.47.9，由根目錄的 `.fvmrc` 鎖定。開發機是 Intel Mac，Flutter 已預告未來停止支援在 Intel Mac 上建置，所以升版前必須先確認新版仍然支援。因為這個限制而不能用最新版的套件，連同原因列在 `README.md`，新增這類套件時要更新那張表。
+
+`README.md` 只寫專案說明、開發環境、建置與測試的指令（使用者 2026-11-29 定的）。開發進度、查問題的經過、量到的數字、修正的步驟都不要寫進去；給之後的 session 看的寫在這份 CLAUDE.md。區域網路位址、裝置型號、序號這類只屬於這台開發機的資訊，兩個檔都不要寫（repo 是公開的），記在本機的記憶裡。
 
 ## 權限與 hook
 

@@ -8,7 +8,7 @@
 # 用法（在 meta repo 的根目錄）：
 #   cd cam-board-client && fvm flutter build apk --debug --target-platform android-arm64
 #   tools/install-client-wireless.sh
-# 手機不只一支時，用 ADB_SERIAL 指定：ADB_SERIAL=192.168.1.115:39731 tools/install-client-wireless.sh
+# 手機不只一支時，用 ADB_SERIAL 指定：ADB_SERIAL=<adb devices 列出的那一支> tools/install-client-wireless.sh
 set -u
 # macOS 內建的 bash 3.2 在 UTF-8 的終端機下，變數後面直接接中文（例如「$remote，」）
 # 會把中文的一部分當成變數名稱，報出「unbound variable」。固定用 C 就不會；
