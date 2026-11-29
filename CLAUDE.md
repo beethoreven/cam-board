@@ -77,7 +77,8 @@ cd cam-board-host && fvm flutter test integration_test/record_app_real_board_tes
 **兩端的紀錄檔（2026-11-27 加的，為了查「視訊速率掉到下限就回不來、畫面停住」；只留紀錄，不改行為，原因查到之前不要拿掉）。** 兩端所有 `debugPrint` 都另外寫一份到檔案，每一行帶時間，超過 20 MB 會把舊的改名成 `.old`：
 
 ```bash
-adb shell "run-as tw.com.tutorarthur.camboard.client cat files/cam-board-client-debug.log" > /tmp/cam-board-client-debug.log   # 看板端；放在 files 裡，重裝 app 不會清掉（解除安裝才會）
+adb shell cat /sdcard/Android/data/tw.com.tutorarthur.camboard.client/files/cam-board-client-debug.log > /tmp/cam-board-client-debug.log   # 看板端（1.2.0 之後的版本）；開發版、正式版都讀得到，重裝 app 不會清掉（解除安裝才會）
+adb shell "run-as tw.com.tutorarthur.camboard.client cat files/cam-board-client-debug.log" > /tmp/cam-board-client-debug.log   # 1.2.0 以前的位置，只有開發版讀得到
 cat ~/Library/Containers/tw.com.tutorarthur.camboard.host/Data/tmp/cam-board-host-debug.log                                          # 鄉民端
 ```
 
@@ -182,7 +183,7 @@ python3 tools/icons/make.py
 
 **正式版：鄉民端 2026-11-28 第一次建置，看板端還沒有。** 鄉民端用 `cd cam-board-host && fvm flutter build macos --release` 建置，成品在 `build/macos/Build/Products/Release/看板的鄉民.app`，可以直接開啟或複製到「應用程式」，不用每次等 `flutter run` 重新建置。改了鄉民端的程式之後要重新建置一次才會反映到這個 app。做打包時要先處理這幾件事，而且要實機驗證過才算數：
 
-- 看板端的 `android/app/src/main/AndroidManifest.xml` 已補上 `android.permission.INTERNET`（2026-11-28；開發版是 Flutter 自動加的，正式版要自己寫，沒有它手機上開不了給鄉民端連的伺服器）。正式版建得出來（`fvm flutter build apk --release --target-platform android-arm64`，成品在 `build/app/outputs/flutter-apk/app-release.apk`），2026-11-28 裝到手機上（用使用者自己的金鑰簽章）跑過 `recovery_real_board_test`：註冊開得了伺服器、有畫面、拍照、換訊息連線補送、重建視訊都正常，鏡頭控制（靠反射的那一段）也正常，鄉民端離開後鏡頭有關。**正式版讀不到手機上的紀錄檔**：`run-as` 只能用在開發版，正式版的紀錄只剩 logcat（`adb logcat -d | grep "I flutter"`），而 logcat 留不久。要長時間查問題時裝開發版，或把紀錄檔改放到 adb 讀得到的位置（還沒做）。開發版和正式版簽章不同，互換要先移除，手機上的名字和紀錄檔會清掉。正式版會縮減程式碼，`CameraControl.kt` 用反射讀的那些欄位靠 flutter_webrtc 自帶的保留規則（`-keep class com.cloudwebrtc.webrtc.**`、`org.webrtc.**`）才不會被改名，升級套件時要確認規則還在。
+- 看板端的 `android/app/src/main/AndroidManifest.xml` 已補上 `android.permission.INTERNET`（2026-11-28；開發版是 Flutter 自動加的，正式版要自己寫，沒有它手機上開不了給鄉民端連的伺服器）。正式版建得出來（`fvm flutter build apk --release --target-platform android-arm64`，成品在 `build/app/outputs/flutter-apk/app-release.apk`），2026-11-28 裝到手機上（用使用者自己的金鑰簽章）跑過 `recovery_real_board_test`：註冊開得了伺服器、有畫面、拍照、換訊息連線補送、重建視訊都正常，鏡頭控制（靠反射的那一段）也正常，鄉民端離開後鏡頭有關。1.2.0 的正式版讀不到手機上的紀錄檔（`run-as` 只能用在開發版）；之後的版本把紀錄檔改放到外部儲存空間裡 App 自己的資料夾，adb 直接讀得到，其他 App 讀不到（`debug_log.dart` 的 `logFolders`；那個資料夾拿不到時退回原本的位置）。新位置還沒在實機上確認過。開發版和正式版簽章不同，互換要先移除，手機上的名字和紀錄檔會清掉。正式版會縮減程式碼，`CameraControl.kt` 用反射讀的那些欄位靠 flutter_webrtc 自帶的保留規則（`-keep class com.cloudwebrtc.webrtc.**`、`org.webrtc.**`）才不會被改名，升級套件時要確認規則還在。
 - 鄉民端的 `macos/Runner/Release.entitlements` 已補上 `com.apple.security.network.server`（2026-11-28）。正式版建得出來、能啟動、會寫紀錄檔；2026-11-28 使用者用正式版鄉民端連正式版看板端實際用過一輪（看畫面、抄錄、拍照），回報正常。建出來的 app 只有本機簽章（adhoc），在這台電腦上可以用，要給別人得用 Developer ID 簽章並公證。
 - 看板端正式版目前用開發用的金鑰簽章（`build.gradle.kts`）。Android 的簽章不用付費，自己產生一把金鑰就好；不換也裝得起來，但那把開發用金鑰只存在這台電腦上，電腦重灌或換電腦就沒了，之後出的新版會因為簽章不同而裝不上去，使用者得先移除舊版。使用者 2026-11-28 決定換成自己的金鑰：`android/app/build.gradle.kts` 會讀 `android/key.properties`（不進版本控制，格式見 `key.properties.example`），有的話用裡面指定的金鑰簽正式版，沒有就退回開發用的金鑰。金鑰檔放在專案資料夾以外。金鑰的密碼只有使用者知道，不要問、不要代為產生、不要寫進任何會被 commit 的檔案。
 - 使用者沒有 Apple 的付費開發者帳號，也不打算買：鄉民端只能是本機簽章，拿到別台 Mac 第一次開會被系統擋，要到「系統設定 → 隱私權與安全性」按「強制打開」。這是定案，發佈時附上說明就好，不要再提公證。
