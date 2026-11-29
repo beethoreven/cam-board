@@ -91,6 +91,8 @@ build)
        hostFormat: "dmg",
        hostSha256: "$(sha "$dmg")",
   4. 執行 tools/release.sh check，都通過再推網站（網站最後推）。
+
+鄉民端的 Windows 版要在 Windows 上另外建：tools/release-windows.sh build。
 STEPS
   ;;
 check)
@@ -113,6 +115,22 @@ check)
     fi
     rm -f "$tmp"
   done
+  # 鄉民端的 Windows 版在它自己的 Release 上（標籤 v<版本>-windows）。
+  version="$(field hostWindowsVersion)"
+  if [ -z "$version" ]; then
+    echo "host windows：網站沒有設定版本，跳過"
+  else
+    url="https://github.com/beethoreven/cam-board-host/releases/download/v$version-windows/cam-board-host-$version-setup.exe"
+    tmp="$(mktemp)"
+    if ! curl -sfL -o "$tmp" "$url"; then
+      echo "host windows $version：下載不到 $url"; failed=1
+    elif [ "$(sha "$tmp")" != "$(field hostWindowsSha256)" ]; then
+      echo "host windows $version：下載到的檔案和網站上寫的檢查碼不一樣"; failed=1
+    else
+      echo "host windows $version：下載得到，檢查碼相符"
+    fi
+    rm -f "$tmp"
+  fi
   exit $failed
   ;;
 *)

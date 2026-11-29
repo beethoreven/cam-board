@@ -45,7 +45,8 @@ git commit -m "Update cam-board-core submodule pointer"
 **1. 安裝工具**
 
 - [FVM](https://fvm.app)：管理 Flutter 版本的工具，讓每個人用到同一版。
-- Xcode：建置鄉民端。
+- Xcode：建置鄉民端的 Mac 版。
+- Visual Studio 的「使用 C++ 的桌面開發」和 [Inno Setup](https://jrsoftware.org/isinfo.php) 6：在 Windows 上建置鄉民端的 Windows 版和它的安裝檔。Windows 要先開啟「開發人員模式」。
 - Android Studio：建置看板端，Java 用它內附的。
 
 ```bash
@@ -82,7 +83,13 @@ cd cam-board-host && fvm flutter analyze && fvm flutter test
 tools/release.sh build
 ```
 
-成品放在 `dist/`（看板端是 APK，鄉民端是 dmg），同時印出兩個檔案的 SHA-256。看板端要用自己的金鑰簽章時，先照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有這個檔會用開發用的金鑰。
+成品放在 `dist/`（看板端是 APK，鄉民端是 dmg），同時印出兩個檔案的 SHA-256。鄉民端的 Windows 版要在 Windows 上另外建（在 Git Bash 裡執行），成品是 `dist/` 裡的安裝檔：
+
+```bash
+tools/release-windows.sh build
+```
+
+看板端要用自己的金鑰簽章時，先照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有這個檔會用開發用的金鑰。
 
 **5. 版本限制**
 
@@ -140,7 +147,8 @@ Both apps reference the shared package by a relative path (`../cam-board-core`),
 **1. Install the tools**
 
 - [FVM](https://fvm.app): a Flutter version manager, so everyone uses the same version.
-- Xcode: builds the viewer side.
+- Xcode: builds the macOS version of the viewer side.
+- Visual Studio's "Desktop development with C++" and [Inno Setup](https://jrsoftware.org/isinfo.php) 6: build the Windows version of the viewer side and its installer, on Windows. Turn on Windows "Developer Mode" first.
 - Android Studio: builds the board side; use the Java bundled with it.
 
 ```bash
@@ -177,7 +185,13 @@ cd cam-board-host && fvm flutter analyze && fvm flutter test
 tools/release.sh build
 ```
 
-The outputs go to `dist/` (an APK for the board side, a dmg for the viewer side), and the SHA-256 of both files is printed. To sign the board side with your own key, first create `key.properties` following `cam-board-client/android/key.properties.example`; without that file the debug key is used.
+The outputs go to `dist/` (an APK for the board side, a dmg for the viewer side), and the SHA-256 of both files is printed. The Windows version of the viewer side is built separately on Windows (run it in Git Bash); its output is the installer in `dist/`:
+
+```bash
+tools/release-windows.sh build
+```
+
+ To sign the board side with your own key, first create `key.properties` following `cam-board-client/android/key.properties.example`; without that file the debug key is used.
 
 **5. Version constraints**
 

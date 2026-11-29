@@ -69,6 +69,18 @@ build)
   echo
   echo "== 完成，檔案在 $root/dist"
   cat "$root/dist/SHA256SUMS-$version-windows"
+  cat <<STEPS
+
+接下來（順序不能換）：
+  1. 先把程式推上去（core、host、meta repo）。Release 的標籤會打在當時遠端的 main 上，
+     而且 Release 發布後就不能改。
+  2. 在 cam-board-host 裡建立 Windows 版自己的 Release（標籤 v$version-windows）：
+       gh release create v$version-windows "$setup" --title "v$version (Windows)" --notes ""
+  3. 把 cam-board-web/js/config.js 改成：
+       hostWindowsVersion: "$version",
+       hostWindowsSha256: "$(sha256sum "$setup" | awk '{print $1}')",
+  4. 執行 tools/release.sh check，都通過再推網站（網站最後推）。
+STEPS
   ;;
 *)
   echo "用法：tools/release-windows.sh build" >&2
