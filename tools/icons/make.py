@@ -10,6 +10,7 @@
 """
 
 import os
+import struct
 import subprocess
 import tempfile
 
@@ -104,6 +105,26 @@ def resize(source, size, target):
     subprocess.run(["sips", "-z", str(size), str(size), source, "--out", target], check=True, stdout=subprocess.DEVNULL)
 
 
+def write_ico(images, target):
+    """把幾張正方形的 PNG 包成一個 .ico。images 是 (邊長, PNG 的路徑) 的清單。
+
+    .ico 裡可以直接放 PNG（Windows Vista 起），所以只要寫檔頭和目錄，不用轉檔。
+    """
+    data = []
+    for _, path in images:
+        with open(path, "rb") as file:
+            data.append(file.read())
+    with open(target, "wb") as file:
+        file.write(struct.pack("<HHH", 0, 1, len(images)))
+        offset = 6 + 16 * len(images)
+        for (size, _), png in zip(images, data):
+            # 邊長 256 在目錄裡寫成 0。
+            file.write(struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(png), offset))
+            offset += len(png)
+        for png in data:
+            file.write(png)
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         full = render("cam-board-client-icon", client, folder)
@@ -130,6 +151,13 @@ def main():
         icons = os.path.join(ROOT, "cam-board-host/macos/Runner/Assets.xcassets/AppIcon.appiconset")
         for size in (16, 32, 64, 128, 256, 512, 1024):
             resize(host_png, size, f"{icons}/app_icon_{size}.png")
+
+        # Windows 的圖示是一個 .ico，裡面放好幾種大小。
+        sizes = (16, 24, 32, 48, 64, 128, 256)
+        for size in sizes:
+            resize(host_png, size, f"{folder}/ico_{size}.png")
+        write_ico([(size, f"{folder}/ico_{size}.png") for size in sizes],
+                  os.path.join(ROOT, "cam-board-host/windows/runner/resources/app_icon.ico"))
 
 
 if __name__ == "__main__":

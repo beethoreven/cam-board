@@ -99,6 +99,21 @@ cd cam-board-client && fvm flutter run                  # 看板端，需要接�
 cd cam-board-client && fvm flutter build apk --debug
 ```
 
+**鄉民端的 Windows 版（2026-11-29 開始做，還沒出版、還沒接過真的看板端）。** 不另開 repo：`cam-board-host` 裡多一個 `windows/`，`lib/` 跟 Mac 共用，裡面沒有任何平台判斷。在 Windows 上建置要 Visual Studio 的「使用 C++ 的桌面開發」，而且要開「開發人員模式」（Flutter 要建符號連結）。指令一樣前面加 `fvm`，在 Git Bash 或 PowerShell 都可以：
+
+```bash
+cd cam-board-host && fvm flutter build windows --debug          # 成品在 build/windows/x64/runner/Debug/cam_board_host.exe
+cd cam-board-host && fvm flutter test integration_test/window_control_test.dart -d windows   # 會實際移動視窗
+```
+
+- `windows/CMakeLists.txt` 裡的 `add_compile_options(/utf-8)` 不能拿掉：繁體中文 Windows 的編譯器預設用 Big5 讀原始碼，`flutter_webrtc` 的 C++ 會編不過（C4819 被當成錯誤）。同一個原因，`windows/runner/main.cpp` 裡的視窗標題寫成 `\u` 跳脫。
+- 跑過 `-d windows` 的整合測試之後，`build/` 裡的 exe 是測試用的：直接開會沒有視窗、也不寫紀錄檔。要手動開 app 之前先重跑一次 `flutter build windows`。
+- 在 Windows 上執行 `flutter create` 或 `pub upgrade` 會把 `pubspec.lock` 裡的 `flutter_webrtc` 升上去；Windows 版要跟已出版的 Mac 版用同一組套件，被改到就 `git checkout pubspec.lock` 再 `pub get`。
+- 紀錄檔在 `%TEMP%\cam-board-host-debug.log`。
+- 已經確認的：建置得起來、單元測試和 `window_control_test`（沒有邊框、位置大小、比例、放到最大、還原）在 Windows 10 上通過、app 開得起來；手動輸入位址找得到看板（使用者試的）；`watch_real_board_test -d windows` 連續看五次都收得到 1080×1920 的畫面；使用者用桌面上的除錯版實際抄錄，有存到照片；`recovery_real_board_test -d windows` 通過（換訊息連線、重建視訊、之後照片仍收得到）。**還沒確認的**：Windows 防火牆第一次的詢問、正式版（release）的建置。按拍照的人沒辦法馬上看到提示時，`recovery_real_board_test` 加 `--dart-define=SHOT_WAIT=90` 把每次等拍照的秒數拉長，並請對方每 10 秒按一次。`discovery_test` 用的 `dns-sd` 是 Mac 的指令，Windows 上要另外想辦法廣播假看板。
+- **自動搜尋在使用者的 Windows 電腦上找不到看板，原因還沒查到（2026-11-29）。** 不是 app 的問題：同一個程式用 `bonsoir` 搜尋任何類型的服務（連 `_services._dns-sd._udp` 都試了）15 秒內一個都沒有。那台電腦接有線網路、被 Windows 歸類為「公用」網路，手機在同一個網段的 Wi-Fi 上，直接連手機的埠是通的。防火牆有系統自己的 mDNS 輸入規則（公用網路、來源限同一個子網路），看起來不是它擋的。還沒排除的兩個：基地台不把群播從 Wi-Fi 轉到有線；那台電腦上的 TeamViewer 也佔著 mDNS 的埠（UDP 5353，而且綁在網卡的位址上），可能把回給這台電腦的回應收走了。要分辨得擷取封包（`pktmon`，要系統管理員權限）或暫時關掉 TeamViewer 再試。`watch_real_board_test` 的第二個測試（自動搜尋）在找不到時不會自己結束，會卡到整個測試逾時；第一個測試的結果要從輸出裡看。
+- 還沒做的：執行檔的名字（現在是 `cam_board_host.exe`，Mac 版是「看板的鄉民」）、安裝檔的形式、`tools/release.sh` 和網站的下載按鈕、README 的建置說明。`tools/icons/make.py` 會產生 `windows/runner/resources/app_icon.ico`，但它只能在 Mac 上跑；目前 repo 裡的那一份是用 Mac 版現有的 PNG 包的，少了 24 和 48 兩種大小，下次在 Mac 上跑一次腳本就會補齊。
+
 兩端的圖示（看板端是古代的告示牌，鄉民端是一個人站在告示牌前的背影，Q 版，2026-11-28 使用者定的方向）是用 `tools/icons/make.py` 裡的 SVG 畫的。要改圖就改那個檔案再執行一次，它會產生各種尺寸並直接放進兩個 app；不要手動改 app 裡的 PNG。看板端在 Android 8 以上用「前景＋背景」兩層的圖示。
 
 ```bash
