@@ -28,9 +28,9 @@ build)
   fi
   version="$client"
   apk="$root/dist/cam-board-client-$version.apk"
-  zip="$root/dist/cam-board-host-$version.zip"
+  dmg="$root/dist/cam-board-host-$version.dmg"
   mkdir -p "$root/dist"
-  rm -f "$apk" "$zip"
+  rm -f "$apk" "$dmg"
 
   echo "== 建置看板端 $version"
   (cd "$root/cam-board-client" && "$fvm" flutter build apk --release --target-platform android-arm64) || exit 1
@@ -47,9 +47,29 @@ build)
   codesign -v "$app" || { echo "鄉民端的簽章驗不過" >&2; exit 1; }
   built="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
   [ "$built" = "$version" ] || { echo "鄉民端成品的版本是 [$built]，不是 [$version]" >&2; exit 1; }
-  ditto -c -k --keepParent "$app" "$zip" || exit 1
+  # 包成 dmg：打開後看到 app 和「應用程式」的捷徑，拖過去就裝好了。
+  stage="$(mktemp -d)"
+  ditto "$app" "$stage/$(basename "$app")" || exit 1
+  ln -s /Applications "$stage/Applications" || exit 1
+  hdiutil create -quiet -volname "$(basename "$app" .app)" -srcfolder "$stage" -ov -format UDZO "$dmg" || exit 1
+  rm -rf "$stage"
+  # 包好不代表打得開：掛起來確認裡面的 app 簽章完整、版本正確，再卸掉。
+  mount="$(mktemp -d)"
+  hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$dmg" || { echo "dmg 掛不起來" >&2; exit 1; }
+  inside="$mount/$(basename "$app")"
+  ok=1
+  codesign -v "$inside" || ok=0
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$inside/Contents/Info.plist")" = "$version" ] || ok=0
+  [ -L "$mount/Applications" ] || ok=0
+  hdiutil detach -quiet "$mount"
+  rmdir "$mount" 2>/dev/null
+  [ "$ok" = 1 ] || { echo "dmg 裡的鄉民端不對（簽章、版本或「應用程式」的捷徑）" >&2; exit 1; }
+  # macOS 會把建出來的 app 登記起來，App 列表上就多一個跟「應用程式」裡那份分不出來的。
+  # 取消登記（不刪檔案）。
+  lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  [ -x "$lsregister" ] && "$lsregister" -u "$app" >/dev/null 2>&1
 
-  (cd "$root/dist" && shasum -a 256 "$(basename "$apk")" "$(basename "$zip")" > "SHA256SUMS-$version")
+  (cd "$root/dist" && shasum -a 256 "$(basename "$apk")" "$(basename "$dmg")" > "SHA256SUMS-$version")
   echo
   echo "== 完成，檔案在 $root/dist"
   cat "$root/dist/SHA256SUMS-$version"
@@ -60,15 +80,16 @@ build)
      main 上，而且 Release 發布後就不能改；程式沒先推，標籤就會指到舊的程式。
   2. 建立 GitHub Releases 並上傳，標籤都是 v$version：
        https://github.com/beethoreven/cam-board-client/releases/new   放 $(basename "$apk")
-       https://github.com/beethoreven/cam-board-host/releases/new     放 $(basename "$zip")
+       https://github.com/beethoreven/cam-board-host/releases/new     放 $(basename "$dmg")
      或用指令（在各自的 repo 裡）：
        gh release create v$version "$apk" --title v$version --notes ""
-       gh release create v$version "$zip" --title v$version --notes ""
+       gh release create v$version "$dmg" --title v$version --notes ""
   3. 把 cam-board-web/js/config.js 改成：
        clientVersion: "$version",
        clientSha256: "$(sha "$apk")",
        hostVersion: "$version",
-       hostSha256: "$(sha "$zip")",
+       hostFormat: "dmg",
+       hostSha256: "$(sha "$dmg")",
   4. 執行 tools/release.sh check，都通過再推網站（網站最後推）。
 STEPS
   ;;
@@ -78,7 +99,9 @@ check)
     version="$(field "${part}Version")"
     expected="$(field "${part}Sha256")"
     [ -n "$version" ] || { echo "$part：網站沒有設定版本，跳過"; continue; }
-    ext=apk; [ "$part" = host ] && ext=zip
+    # 鄉民端 1.3.0 以前是 zip，之後是 dmg；網站的設定裡寫了現在提供的是哪一種。
+    ext=apk
+    if [ "$part" = host ]; then ext="$(field hostFormat)"; [ -n "$ext" ] || ext=zip; fi
     url="https://github.com/beethoreven/cam-board-$part/releases/download/v$version/cam-board-$part-$version.$ext"
     tmp="$(mktemp)"
     if ! curl -sfL -o "$tmp" "$url"; then

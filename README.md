@@ -82,7 +82,7 @@ cd cam-board-host && fvm flutter analyze && fvm flutter test
 tools/release.sh build
 ```
 
-成品放在 `dist/`，同時印出兩個檔案的 SHA-256。看板端要用自己的金鑰簽章時，先照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有這個檔會用開發用的金鑰。
+成品放在 `dist/`（看板端是 APK，鄉民端是 dmg），同時印出兩個檔案的 SHA-256。看板端要用自己的金鑰簽章時，先照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有這個檔會用開發用的金鑰。
 
 **5. 版本限制**
 
@@ -177,7 +177,7 @@ cd cam-board-host && fvm flutter analyze && fvm flutter test
 tools/release.sh build
 ```
 
-The outputs go to `dist/`, and the SHA-256 of both files is printed. To sign the board side with your own key, first create `key.properties` following `cam-board-client/android/key.properties.example`; without that file the debug key is used.
+The outputs go to `dist/` (an APK for the board side, a dmg for the viewer side), and the SHA-256 of both files is printed. To sign the board side with your own key, first create `key.properties` following `cam-board-client/android/key.properties.example`; without that file the debug key is used.
 
 **5. Version constraints**
 
