@@ -8,3 +8,7 @@
 
 # 整理好要上傳到 GitHub Releases 的安裝檔。
 dist/
+
+# 只留在本機，不進版控。
+CLAUDE.md
+CLAUDE.local.md
