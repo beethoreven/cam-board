@@ -77,16 +77,20 @@ cd cam-board-client && fvm flutter analyze && fvm flutter test
 cd cam-board-host && fvm flutter analyze && fvm flutter test
 ```
 
-**4. 建置兩端的正式版**
+**4. 建置正式版**
+
+一個平台一支腳本，成品都放在 `dist/`，同時印出檔案的 SHA-256：
+
+| 平台 | 指令 | 在哪裡跑 | 成品 |
+|---|---|---|---|
+| 看板端 Android | `tools/release-android.sh build` | Mac 或 Windows | APK |
+| 鄉民端 Mac | `tools/release-mac.sh build` | Mac | dmg |
+| 鄉民端 Windows | `tools/release-windows.sh build` | Windows（Git Bash） | 安裝檔 |
+
+`tools/release.sh build` 會把這台電腦建得出來的平台一次建完：在 Mac 上是 Android 和 Mac（兩個 app 的版本號要一樣），在 Windows 上是 Windows。
 
 ```bash
 tools/release.sh build
-```
-
-成品放在 `dist/`（看板端是 APK，鄉民端是 dmg），同時印出兩個檔案的 SHA-256。鄉民端的 Windows 版要在 Windows 上另外建（在 Git Bash 裡執行），成品是 `dist/` 裡的安裝檔：
-
-```bash
-tools/release-windows.sh build
 ```
 
 看板端要用自己的金鑰簽章時，先照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有這個檔會用開發用的金鑰。
@@ -179,16 +183,20 @@ cd cam-board-client && fvm flutter analyze && fvm flutter test
 cd cam-board-host && fvm flutter analyze && fvm flutter test
 ```
 
-**4. Build the release versions of both sides**
+**4. Build the release versions**
+
+There is one script per platform; every output goes to `dist/`, and the file's SHA-256 is printed:
+
+| Platform | Command | Where to run it | Output |
+|---|---|---|---|
+| Board side, Android | `tools/release-android.sh build` | Mac or Windows | APK |
+| Viewer side, Mac | `tools/release-mac.sh build` | Mac | dmg |
+| Viewer side, Windows | `tools/release-windows.sh build` | Windows (Git Bash) | installer |
+
+`tools/release.sh build` builds every platform this computer can build in one go: Android and Mac on a Mac (the two apps must have the same version), Windows on Windows.
 
 ```bash
 tools/release.sh build
-```
-
-The outputs go to `dist/` (an APK for the board side, a dmg for the viewer side), and the SHA-256 of both files is printed. The Windows version of the viewer side is built separately on Windows (run it in Git Bash); its output is the installer in `dist/`:
-
-```bash
-tools/release-windows.sh build
 ```
 
  To sign the board side with your own key, first create `key.properties` following `cam-board-client/android/key.properties.example`; without that file the debug key is used.

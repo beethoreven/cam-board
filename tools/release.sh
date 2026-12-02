@@ -1,99 +1,51 @@
 #!/bin/bash
-# 出版用：把兩端的正式版建出來、照網站下載連結要的檔名放進 dist/、算出檢查碼。
+# 出版用的總入口。一個平台一支腳本，這支只負責依這台電腦建得出來的平台去呼叫它們：
 #
-#   tools/release.sh build      建置兩端，整理到 dist/，印出檢查碼和接下來要做的事
+#   tools/release.sh build      Mac 上：Android 版和 Mac 版；Windows 上：Windows 版
 #   tools/release.sh check      確認網站上寫的版本真的下載得到，而且檢查碼對得上
 #
-# 版本號讀兩個 app 的 pubspec.yaml，兩邊要一樣。這支腳本不上傳、不推送；
-# build 最後會把接下來的步驟照順序列出來。
+# 只出其中一個平台時，直接跑那一支：tools/release-android.sh、tools/release-mac.sh、
+# tools/release-windows.sh（都是接 build）。這些腳本都不上傳、不推送；
+# 每一支建完會把接下來的步驟照順序列出來。
 set -u
 # macOS 內建的 bash 3.2 在 UTF-8 的終端機下，變數後面直接接中文會出錯，固定用 C。
 export LC_ALL=C
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-fvm="${FVM:-$HOME/.pub-cache/bin/fvm}"
+tools="$root/tools"
 config="$root/cam-board-web/js/config.js"
 
 version_of() { sed -n 's/^version: *\([0-9.]*\).*/\1/p' "$root/$1/pubspec.yaml"; }
-sha() { shasum -a 256 "$1" | awk '{print $1}'; }
+sha() { if command -v shasum >/dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi | awk '{print $1}'; }
 field() { sed -n "s/^ *$1: *\"\\([^\"]*\\)\".*/\\1/p" "$config"; }
 
 case "${1:-}" in
 build)
-  client="$(version_of cam-board-client)"
-  host="$(version_of cam-board-host)"
-  if [ -z "$client" ] || [ "$client" != "$host" ]; then
-    echo "兩個 app 的版本號不一樣：看板端 [$client]、鄉民端 [$host]" >&2
+  case "$(uname)" in
+  Darwin)
+    # 一次出兩個平台時兩邊的版本號要一樣；只出一個平台就直接跑那一支，不經過這裡。
+    client="$(version_of cam-board-client)"
+    host="$(version_of cam-board-host)"
+    if [ -z "$client" ] || [ "$client" != "$host" ]; then
+      echo "兩個 app 的版本號不一樣：看板端 [$client]、鄉民端 [$host]" >&2
+      echo "只出其中一個平台的話，直接跑 tools/release-android.sh build 或 tools/release-mac.sh build" >&2
+      exit 1
+    fi
+    "$tools/release-android.sh" build || exit 1
+    "$tools/release-mac.sh" build || exit 1
+    echo
+    echo "鄉民端的 Windows 版要在 Windows 上另外建：tools/release-windows.sh build。"
+    ;;
+  MINGW* | MSYS* | CYGWIN*)
+    "$tools/release-windows.sh" build || exit 1
+    echo
+    echo "看板端和鄉民端的 Mac 版要在 Mac 上另外建：tools/release.sh build。"
+    ;;
+  *)
+    echo "這台電腦建不出任何一個平台的安裝檔" >&2
     exit 1
-  fi
-  version="$client"
-  apk="$root/dist/cam-board-client-$version.apk"
-  dmg="$root/dist/cam-board-host-$version.dmg"
-  mkdir -p "$root/dist"
-  rm -f "$apk" "$dmg"
-
-  echo "== 建置看板端 $version"
-  (cd "$root/cam-board-client" && "$fvm" flutter build apk --release --target-platform android-arm64) || exit 1
-  cp "$root/cam-board-client/build/app/outputs/flutter-apk/app-release.apk" "$apk" || exit 1
-
-  echo "== 建置鄉民端 $version"
-  products="$root/cam-board-host/build/macos/Build/Products/Release"
-  # 先清掉舊的成品：改過 app 的名字之後，舊名字的那一份會留在同一個資料夾裡。
-  rm -rf "$products"/*.app
-  (cd "$root/cam-board-host" && "$fvm" flutter build macos --release) || exit 1
-  app="$(ls -d "$products"/*.app 2>/dev/null | head -1)"
-  [ -d "$app" ] || { echo "找不到建出來的鄉民端" >&2; exit 1; }
-  # 建置成功不代表成品是對的：確認簽章完整、裡面的版本號就是這一版。
-  codesign -v "$app" || { echo "鄉民端的簽章驗不過" >&2; exit 1; }
-  built="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
-  [ "$built" = "$version" ] || { echo "鄉民端成品的版本是 [$built]，不是 [$version]" >&2; exit 1; }
-  # 包成 dmg：打開後看到 app 和「應用程式」的捷徑，拖過去就裝好了。
-  stage="$(mktemp -d)"
-  ditto "$app" "$stage/$(basename "$app")" || exit 1
-  ln -s /Applications "$stage/Applications" || exit 1
-  hdiutil create -quiet -volname "$(basename "$app" .app)" -srcfolder "$stage" -ov -format UDZO "$dmg" || exit 1
-  rm -rf "$stage"
-  # 包好不代表打得開：掛起來確認裡面的 app 簽章完整、版本正確，再卸掉。
-  mount="$(mktemp -d)"
-  hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$dmg" || { echo "dmg 掛不起來" >&2; exit 1; }
-  inside="$mount/$(basename "$app")"
-  ok=1
-  codesign -v "$inside" || ok=0
-  [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$inside/Contents/Info.plist")" = "$version" ] || ok=0
-  [ -L "$mount/Applications" ] || ok=0
-  hdiutil detach -quiet "$mount"
-  rmdir "$mount" 2>/dev/null
-  [ "$ok" = 1 ] || { echo "dmg 裡的鄉民端不對（簽章、版本或「應用程式」的捷徑）" >&2; exit 1; }
-  # macOS 會把建出來的 app 登記起來，App 列表上就多一個跟「應用程式」裡那份分不出來的。
-  # 取消登記（不刪檔案）。
-  lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-  [ -x "$lsregister" ] && "$lsregister" -u "$app" >/dev/null 2>&1
-
-  (cd "$root/dist" && shasum -a 256 "$(basename "$apk")" "$(basename "$dmg")" > "SHA256SUMS-$version")
-  echo
-  echo "== 完成，檔案在 $root/dist"
-  cat "$root/dist/SHA256SUMS-$version"
-  cat <<STEPS
-
-接下來（順序不能換）：
-  1. 先把程式推上去（core、client、host、meta repo）。Release 的標籤會打在當時遠端的
-     main 上，而且 Release 發布後就不能改；程式沒先推，標籤就會指到舊的程式。
-  2. 建立 GitHub Releases 並上傳，標籤都是 v$version：
-       https://github.com/beethoreven/cam-board-client/releases/new   放 $(basename "$apk")
-       https://github.com/beethoreven/cam-board-host/releases/new     放 $(basename "$dmg")
-     或用指令（在各自的 repo 裡）：
-       gh release create v$version "$apk" --title v$version --notes ""
-       gh release create v$version "$dmg" --title v$version --notes ""
-  3. 把 cam-board-web/js/config.js 改成：
-       clientVersion: "$version",
-       clientSha256: "$(sha "$apk")",
-       hostVersion: "$version",
-       hostFormat: "dmg",
-       hostSha256: "$(sha "$dmg")",
-  4. 執行 tools/release.sh check，都通過再推網站（網站最後推）。
-
-鄉民端的 Windows 版要在 Windows 上另外建：tools/release-windows.sh build。
-STEPS
+    ;;
+  esac
   ;;
 check)
   failed=0

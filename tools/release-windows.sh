@@ -5,7 +5,8 @@
 #
 # 需要 Visual Studio 的「使用 C++ 的桌面開發」和 Inno Setup 6
 # （winget install --id JRSoftware.InnoSetup）。這支腳本不上傳、不推送。
-# Mac 那邊的 tools/release.sh 建不出 Windows 的安裝檔，反過來也一樣，所以分成兩支。
+# 一個平台一支：Android 版是 tools/release-android.sh，Mac 版是 tools/release-mac.sh；
+# tools/release.sh build 會依這台電腦建得出來的平台去呼叫它們。
 set -u
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -84,6 +85,6 @@ STEPS
   ;;
 *)
   echo "用法：tools/release-windows.sh build" >&2
-  exit 1
+  exit 2
   ;;
 esac
