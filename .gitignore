@@ -3,12 +3,10 @@
 
 .DS_Store
 
-# Claude Code 的個人設定（每台機器不一樣，不該共用）。
-.claude/settings.local.json
-
 # 整理好要上傳到 GitHub Releases 的安裝檔。
 dist/
 
-# 只留在本機，不進版控。
+# Claude Code 的本機檔案，不進版控。
 CLAUDE.md
 CLAUDE.local.md
+.claude/
