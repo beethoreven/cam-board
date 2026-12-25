@@ -93,7 +93,7 @@ cd cam-board-host && fvm flutter analyze && fvm flutter test
 tools/release.sh build
 ```
 
-看板端要用自己的金鑰簽章時，先照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有這個檔會用開發用的金鑰。
+看板端要用自己的金鑰簽章時，先照 `cam-board-client/android/key.properties.example` 建立 `key.properties`；沒有這個檔時正式版會建置失敗；只是要在自己的手機上試，加上 `-P allowDebugSigning=true` 改用開發用的金鑰，不能拿去發佈。
 
 **5. 版本限制**
 
@@ -199,7 +199,7 @@ There is one script per platform; every output goes to `dist/`, and the file's S
 tools/release.sh build
 ```
 
- To sign the board side with your own key, first create `key.properties` following `cam-board-client/android/key.properties.example`; without that file the debug key is used.
+ To sign the board side with your own key, first create `key.properties` following `cam-board-client/android/key.properties.example`; without that file a release build fails. To try a release build on your own phone only, add `-P allowDebugSigning=true` to sign with the debug key instead; do not publish such a build.
 
 **5. Version constraints**
 

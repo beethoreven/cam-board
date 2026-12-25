@@ -18,6 +18,18 @@ host="$root/cam-board-host"
 fail() { echo "$1" >&2; exit 1; }
 sha() { shasum -a 256 "$1" | awk '{print $1}'; }
 
+# app $1 裡有沒有開發用的權限 get-task-allow：有它的話，同一個使用者執行的其他程式可以附加上來、
+# 讀寫它的記憶體。Xcode 平常建置會自動加，正式版不能有。讀不到權限也算有問題。
+debuggable() {
+  local entitlements
+  entitlements="$(codesign -d --entitlements - --xml "$1" 2>/dev/null)" || return 0
+  case "$entitlements" in
+    *get-task-allow*) return 0 ;;
+    *com.apple.security.app-sandbox*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
 case "${1:-}" in
 build)
   [ "$(uname)" = Darwin ] || fail "Mac 版只能在 Mac 上建"
@@ -36,6 +48,7 @@ build)
   [ -d "$app" ] || fail "找不到建出來的鄉民端"
   # 建置成功不代表成品是對的：確認簽章完整、裡面的版本號就是這一版。
   codesign -v "$app" || fail "鄉民端的簽章驗不過"
+  debuggable "$app" && fail "鄉民端帶著開發用的權限 get-task-allow（或讀不到它的權限），不能發布"
   built="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
   [ "$built" = "$version" ] || fail "鄉民端成品的版本是 [$built]，不是 [$version]"
   # 包成 dmg：打開後看到 app 和「應用程式」的捷徑，拖過去就裝好了。
@@ -50,11 +63,12 @@ build)
   inside="$mount/$(basename "$app")"
   ok=1
   codesign -v "$inside" || ok=0
+  debuggable "$inside" && ok=0
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$inside/Contents/Info.plist")" = "$version" ] || ok=0
   [ -L "$mount/Applications" ] || ok=0
   hdiutil detach -quiet "$mount"
   rmdir "$mount" 2>/dev/null
-  [ "$ok" = 1 ] || fail "dmg 裡的鄉民端不對（簽章、版本或「應用程式」的捷徑）"
+  [ "$ok" = 1 ] || fail "dmg 裡的鄉民端不對（簽章、權限、版本或「應用程式」的捷徑）"
   # macOS 會把建出來的 app 登記起來，App 列表上就多一個跟「應用程式」裡那份分不出來的。
   # 取消登記（不刪檔案）。
   lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
