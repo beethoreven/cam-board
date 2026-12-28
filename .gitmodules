@@ -10,3 +10,6 @@
 [submodule "cam-board-web"]
 	path = cam-board-web
 	url = https://github.com/cam-board/cam-board-web.git
+[submodule "cam-board-playwright"]
+	path = cam-board-playwright
+	url = https://github.com/beethoreven/cam-board-playwright.git

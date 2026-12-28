@@ -4,7 +4,7 @@
 
 cam-board 把手機當成白板的鏡頭：手機（看板端，app 叫「鄉民看板」）架起來拍手寫的紙，電腦（鄉民端，app 叫「看板的鄉民」）取得畫面後接投影機投出來。兩端只需要在同一個區域網路內（包含手機熱點，熱點不需要有網路），不用伺服器，也不用登入。
 
-這個 repo 是 meta-repo，用 submodule 掛了下面四個子系統，本身不部署。各子系統的設計與細節見它們自己的 README。下載與使用說明在 <https://cam-board.github.io/cam-board-web/>。
+這個 repo 是 meta-repo，用 submodule 掛了下面五個子系統，本身不部署。各子系統的設計與細節見它們自己的 README。下載與使用說明在 <https://cam-board.github.io/cam-board-web/>。
 
 ### 子系統
 
@@ -12,8 +12,9 @@ cam-board 把手機當成白板的鏡頭：手機（看板端，app 叫「鄉民
 |---|---|---|
 | `cam-board-core` | <https://github.com/beethoreven/cam-board-core> | 兩端共用的純 Dart 套件，不單獨部署 |
 | `cam-board-client` | <https://github.com/beethoreven/cam-board-client> | 看板端，Android 安裝檔（APK） |
-| `cam-board-host` | <https://github.com/beethoreven/cam-board-host> | 鄉民端，macOS app |
+| `cam-board-host` | <https://github.com/beethoreven/cam-board-host> | 鄉民端，macOS 與 Windows app |
 | `cam-board-web` | <https://github.com/cam-board/cam-board-web> | 網站，GitHub Pages |
+| `cam-board-playwright` | <https://github.com/beethoreven/cam-board-playwright> | 網站的端對端測試，不部署，只在本機執行 |
 
 ### 使用方式
 
@@ -110,7 +111,7 @@ Flutter 固定在 3.47.9。這個專案要能在 Intel 晶片的 Mac 上建置�
 
 cam-board turns a phone into a whiteboard camera: the phone (the board side, app name "鄉民看板") is propped up to film handwritten paper, and a computer (the viewer side, app name "看板的鄉民") receives the picture and projects it. The two only need to be on the same local network (a phone hotspot works, and it does not need internet access). There is no server and no sign-in.
 
-This is a meta-repo that mounts the four subsystems below as submodules and is not deployed itself. For design and details see each subsystem's own README. Downloads and user instructions are at <https://cam-board.github.io/cam-board-web/>.
+This is a meta-repo that mounts the five subsystems below as submodules and is not deployed itself. For design and details see each subsystem's own README. Downloads and user instructions are at <https://cam-board.github.io/cam-board-web/>.
 
 ### Subsystems
 
@@ -118,8 +119,9 @@ This is a meta-repo that mounts the four subsystems below as submodules and is n
 |---|---|---|
 | `cam-board-core` | <https://github.com/beethoreven/cam-board-core> | Pure Dart package shared by both sides; not deployed on its own |
 | `cam-board-client` | <https://github.com/beethoreven/cam-board-client> | Board side, Android installer (APK) |
-| `cam-board-host` | <https://github.com/beethoreven/cam-board-host> | Viewer side, macOS app |
+| `cam-board-host` | <https://github.com/beethoreven/cam-board-host> | Viewer side, macOS and Windows app |
 | `cam-board-web` | <https://github.com/cam-board/cam-board-web> | Website, GitHub Pages |
+| `cam-board-playwright` | <https://github.com/beethoreven/cam-board-playwright> | End-to-end tests for the website; not deployed, run locally only |
 
 ### Usage
 
